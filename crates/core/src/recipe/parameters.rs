@@ -209,20 +209,19 @@ impl Recipe {
         let mut found = Vec::new();
         let table = crate::registry::effect(&step.effect)?.params();
         for field in &table.fields {
+            if field.kind == Kind::Colors {
+                for at in 0..palette(step, field.name).map_or(0, |entries| entries.len()) {
+                    found.push((
+                        format!("{}[{at}]", field.name),
+                        colour_row(field.name, false, field.meaning),
+                    ));
+                }
+                continue;
+            }
             if field.kind == Kind::Color {
                 found.push((
                     field.name.to_owned(),
-                    Row {
-                        field: field.name,
-                        kind: ParameterKind::Color,
-                        nullable: field.nullable,
-                        unit: Cow::Borrowed(""),
-                        doc: Cow::Borrowed(field.meaning),
-                        whole: false,
-                        cyclic: false,
-                        min: 0.0,
-                        max: 1.0,
-                    },
+                    colour_row(field.name, field.nullable, field.meaning),
                 ));
                 continue;
             }
@@ -317,8 +316,9 @@ impl Recipe {
     /// Every parameter of the recipe that can be set, numbers and colours, in the order of the recipe: those of each step
     /// (`pulse.exposure`, `point_light.color`; for a driven number `pulse.exposure.start`, `.end` and `.levels`), its
     /// `opacity`, an each step's `feather`, `opacity`, `seed` and its looks' parameters (`each.looks[0].exposure`), then
-    /// the numbers of each region (`region.near.low`), then the frame's (`frame.angle`). A list of colours (a palette) is
-    /// not listed yet. A step is addressed by its `name`, else by its effect when the recipe has one such
+    /// the numbers of each region (`region.near.low`), then the frame's (`frame.angle`). Each entry of a list of colours (a
+    /// palette) is a colour of its own, `gradient_map.stops[1]` (the entries the list has now, or by default; their number
+    /// is not settable). A step is addressed by its `name`, else by its effect when the recipe has one such
     /// step (an each step is `each`), else by the effect and its number among them (`grain#2`, from 1).
     ///
     /// # Errors
@@ -391,7 +391,9 @@ impl Recipe {
     /// value; the recipe itself is left as it is, and nothing is set unless every value is accepted. A number takes a
     /// [`Setting::Number`] (a whole number a whole value, `3.0`, a cyclic angle any) and a colour a [`Setting::Color`]; a
     /// number of a drive is set through its `.start`, `.end` or `.levels`. A colour is set, never unset (see
-    /// [`Parameter::nullable`]), and the colours of a list (a palette) have no address yet. The result is
+    /// [`Parameter::nullable`]); one entry of a palette is set by its index (`gradient_map.stops[1]`), the others stay. A
+    /// seed (a parameter named `seed`) takes any finite number and holds the nearest whole seed, a half away from zero
+    /// (3.4 and 3 are one seed), so that a signal can drive it. The result is
     /// checked (with `presets`) as any recipe is, once, with all the values in: a value out of its range is refused naming
     /// the address, the number and the range, never clamped, and a rule between numbers set together holds for the set.
     ///
@@ -594,6 +596,9 @@ impl Recipe {
     }
 }
 
+/// The name of the parameter of every effect, each step and region that is a seed.
+const SEED_FIELD: &str = "seed"; // constant: the name every seed is declared by
+
 /// The number `value` of the parameter `rest` as it is written: refused unless finite, and whole where it must be.
 fn number_written(rest: &str, row: &Row, value: f64) -> Result<Value, String> {
     if !value.is_finite() {
@@ -602,6 +607,8 @@ fn number_written(rest: &str, row: &Row, value: f64) -> Result<Value, String> {
     if !row.whole {
         return Ok(Value::from(value));
     }
+    // a seed takes any number, so that a value driven by a signal can set it: the nearest whole seed, a half away from zero
+    let value = if row.field == SEED_FIELD { value.round() } else { value };
     if value.fract() != 0.0 {
         return Err(format!("{} is a whole number, got {value}", q(rest)));
     }
@@ -610,6 +617,46 @@ fn number_written(rest: &str, row: &Row, value: f64) -> Result<Value, String> {
         reason = "a whole value of a range that fits an i64"
     )]
     Ok(Value::from(value as i64))
+}
+
+/// A colour parameter's row: the one shape of a colour, a field's own or an entry of its palette.
+fn colour_row(field: &'static str, nullable: bool, doc: &'static str) -> Row {
+    Row {
+        field,
+        kind: ParameterKind::Color,
+        nullable,
+        unit: Cow::Borrowed(""),
+        doc: Cow::Borrowed(doc),
+        whole: false,
+        cyclic: false,
+        min: 0.0,
+        max: 1.0,
+    }
+}
+
+/// The palette `name` and the entry `at` that `rest` (`stops[1]`) addresses: the one spelling of an entry's address.
+fn entry_of(rest: &str) -> Option<(&str, usize)> {
+    let (name, at) = rest.strip_suffix(']')?.split_once('[')?;
+    Some((name, at.parse().ok()?))
+}
+
+/// The entries of the palette `name` of the effect `effect`, as the step writes them (`params`), else as the effect's
+/// default.
+fn palette_of(effect: &str, written: Option<&Value>, name: &str) -> Option<Vec<Value>> {
+    if let Some(written) = written {
+        return written.as_array().cloned();
+    }
+    let table = crate::registry::effect(effect).ok()?.params();
+    let field = table
+        .fields
+        .iter()
+        .find(|field| field.name == name && field.kind == Kind::Colors)?;
+    field.default.value().as_array().cloned()
+}
+
+/// The entries of the palette `name` of `step`.
+fn palette(step: &Step, name: &str) -> Option<Vec<Value>> {
+    palette_of(&step.effect, step.params.get(name), name)
 }
 
 /// The slot in the step `step` (in the JSON form) that holds the number `rest`: a parameter, a part of a drive, `opacity`, an
@@ -621,6 +668,16 @@ fn step_slot<'a>(step: &'a mut Value, rest: &str) -> Option<&'a mut Value> {
     }
     if step.get("each").is_some() || rest == "opacity" {
         return Some(&mut step[rest]);
+    }
+    if let Some((name, at)) = entry_of(rest) {
+        // a palette left at its default is written whole, so that one entry can change
+        let written = step.get("params").and_then(|params| params.get(name));
+        let whole = palette_of(step.get("effect")?.as_str()?, written, name)?;
+        if step.get("params").is_none() {
+            step["params"] = Value::Object(Map::new());
+        }
+        step["params"][name] = Value::Array(whole);
+        return step["params"][name].get_mut(at);
     }
     if let Some((name, part)) = rest.split_once('.') {
         return Some(
@@ -645,6 +702,9 @@ fn step_value(step: &Step, rest: &str) -> Option<Setting> {
     }
     if let Some((name, part)) = rest.split_once('.') {
         return step.params.get(name)?.get(part)?.as_f64().map(Setting::Number);
+    }
+    if let Some((name, at)) = entry_of(rest) {
+        return Color::parse(palette(step, name)?.get(at)?).map(Setting::Color);
     }
     let table = crate::registry::effect(&step.effect).ok()?.params();
     let field = table.fields.iter().find(|field| field.name == rest);

@@ -1162,6 +1162,14 @@ def test_a_colour_is_set_by_address_in_any_spelling_and_they_agree():
     assert looks[0].parameters()["bloom.color"] == _lamp().parameters()["bloom.color"]
 
 
+def test_a_palette_entry_and_a_seed_are_set_by_value_through_the_facade():
+    recipe = Recipe([fx.gradient_map(stops=["#000000", "#808080", "#ffffff"]), fx.grain()])
+    set_ = recipe.with_values({"gradient_map.stops[1]": "#ff0000", "grain.seed": 3.4})
+    assert set_.parameters()["gradient_map.stops[1]"].value == "#ff0000"
+    assert set_.parameters()["gradient_map.stops[0]"] == recipe.parameters()["gradient_map.stops[0]"]
+    assert set_.parameters()["grain.seed"].value == 3
+
+
 @pytest.mark.parametrize(
     ("address", "value", "match"),
     [

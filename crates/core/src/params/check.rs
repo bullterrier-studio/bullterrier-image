@@ -83,7 +83,7 @@ impl Scalar {
     }
 
     /// The value as JSON.
-    pub(super) fn value(self) -> Value {
+    pub(crate) fn value(self) -> Value {
         match self {
             Self::Int(whole) => Value::from(whole),
             Self::Float(real) => Value::from(real),

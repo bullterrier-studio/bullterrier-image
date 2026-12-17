@@ -12,6 +12,10 @@ its `Unreleased` becomes the release date.
 
 ### Added
 
+- A `seed` set by value takes any number and holds the nearest whole seed (a half away from zero), so a signal can drive it;
+  every other whole number still refuses a fraction. Each entry of a palette (`gradient_map.stops`, `halftone.inks`,
+  `gradient.colors`...) is a colour parameter at its index, `gradient_map.stops[1]`, listed by `parameters()` and set by
+  `with_values`; the length of the list is not settable.
 - `read_bytes` and `read_map_bytes` read a picture or a map from bytes (a file a web page hands over), by the same rules as `read` and `read_map`.
 
 ### Changed

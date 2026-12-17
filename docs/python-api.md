@@ -122,7 +122,7 @@ frame_look = look.with_values({"pulse.radius": 12 + 20 * kick, "pulse.exposure.e
 lit = look.with_values({"point_light.color": "#ffe2b8"})  # a colour: '#rrggbb', '#rgb' or [r, g, b] from 0 to 1
 ```
 
-Every number and every colour of a step (not a choice, list, palette, picture) has an address, so a program driving a look
+Every number and every colour of a step (not a choice, picture; a palette has one per entry) has an address, so a program driving a look
 (video tool mapping a beat onto a bloom, frame after frame) can read them and set them without rebuilding the recipe.
 
 - A step's numbers start with its `name` (`name = "pulse"` on a `[[step]]`, `fx.bloom(name="pulse")`: letters, digits,
@@ -136,12 +136,13 @@ Every number and every colour of a step (not a choice, list, palette, picture) h
   colour's value is `"#rrggbb"` (a list `[r, g, b]` when a channel is no whole 255th), its unit is `""`, its range None.
 - `with_values` returns a new recipe (original untouched; unchanged steps, regions, frame shared), checks each value against
   the range as any recipe does (cyclic angle takes any real, stores same direction inside its turn), refuses an address the
-  recipe lacks (naming it, listing valid ones and nearest). Whole number may be written `3.0`. `bt-image sweep` takes the same
+  recipe lacks (naming it, listing valid ones and nearest). Whole number may be written `3.0`; a `seed` takes any number and holds the nearest whole seed (3.4 is 3, 3.5 is 4), so a signal can drive it. `bt-image sweep` takes the same
   addresses.
 - A colour is set as text (`"#rrggbb"`, `"#f80"`) or `[r, g, b]` from 0 to 1: the spellings are the same colour. A colour
   for a number, a number for a colour or a bad colour is refused naming the address. `with_values` only sets: to unset a
-  `nullable` colour (`bloom.color`), replace the step without it. A palette (a list of colours), and the colours of
-  regions and the frame, have no address.
+  `nullable` colour (`bloom.color`), replace the step without it. Each entry of a palette (a list of colours) is a colour at its index
+  (`gradient_map.stops[1]`, `each.looks[0].inks[0]`): the entries the list has, set one at a time, the others stay; the
+  list does not grow or shrink. The colours of regions and the frame have no address.
 - All or nothing: every address and value is checked before any is set, and a rule between numbers set together (`low` at most
   `high`) holds for the set. The setter is the core's, `Recipe::with_values(&[(address, Setting)], presets)` in Rust, which
   Python calls.

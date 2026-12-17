@@ -652,9 +652,10 @@ class Recipe:
         """Every parameter of the recipe that can be set, numbers and colours, by address, in the order of the recipe:
         those of each step (`pulse.gain`, `point_light.color`; for a driven number `pulse.gain.start`, `.end` and
         `.levels`), its `opacity`, an `Each`'s `feather` and its looks' parameters (`each.looks[0].gain`), then the
-        numbers of each region (`region.near.low`), then of the frame (`frame.angle`). A palette (a list of colours) has
-        no address yet. A step is addressed by its `name`, else by its effect (`gain`) when the recipe has one such
-        step, else by the effect and its number among them (`gain#2`; an `Each` is `each`, `each#2`); the other forms
+        numbers of each region (`region.near.low`), then of the frame (`frame.angle`). Each entry of a palette
+        (a list of colours) is a colour, `gradient_map.stops[1]`. A step is addressed by its `name`, else by its
+        effect (`gain`) when the recipe has one such step, else by the effect and its number among them
+        (`gain#2`; an `Each` is `each`, `each#2`); the other forms
         an address may take are listed in `with_values`. Each is described by a `Parameter`: its value now (at its
         default where the recipe does not write it), unit, range and what it does. The core knows the addresses
         (`Recipe::parameters`)."""
@@ -672,7 +673,8 @@ class Recipe:
         as it is, and every step, region and frame that is not touched is shared with the copy. An address is a key of
         `parameters`, or reaches the same number as one: a step by its effect (`gain.radius`) when the recipe has one,
         or by effect and number (`gain#1.radius`, counted from 1 among the steps of that effect). A whole-number value
-        may be written as a float (`3.0`). Every changed step, region and frame is checked afresh, so a value out of
+        may be written as a float (`3.0`); a `seed` takes any number and holds the nearest whole seed (3.4 is 3, a half
+        goes away from zero). Every changed step, region and frame is checked afresh, so a value out of
         its range is refused naming the address, the number and the range (a cyclic angle takes any real);
         so is an address the recipe does not have
         (listing the valid ones and the nearest), a driven number set by itself (set its `.start`, `.end` or `.levels`)

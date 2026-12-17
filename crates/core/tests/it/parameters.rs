@@ -890,6 +890,130 @@ fn an_unknown_address_among_good_ones_lists_what_is_valid_and_the_nearest() {
 
 // --- colours ----------------------------------------------------------------------------------------------------------
 
+#[test]
+fn a_seed_set_by_a_number_is_rounded_to_the_nearest_whole_seed_and_other_whole_numbers_stay_strict() -> Outcome {
+    let recipe = Recipe::new([Step::new("grain")]);
+    let presets = Presets::new();
+    let render =
+        |value: f64| -> Result<Vec<u32>, Error> { bits(&recipe.with_values(&[("grain.seed", n(value))], &presets)?) };
+    assert_eq!(render(3.4)?, render(3.0)?, "3.4 is seed 3");
+    assert_eq!(render(2.6)?, render(3.0)?, "2.6 is seed 3");
+    assert_eq!(render(3.5)?, render(4.0)?, "a half goes away from zero");
+    assert_ne!(render(3.0)?, render(4.0)?, "another seed is another picture");
+    let held = recipe.with_values(&[("grain.seed", n(3.4))], &presets)?;
+    assert_eq!(
+        held.parameter("grain.seed")?.value,
+        Some(n(3.0)),
+        "the recipe holds the whole seed"
+    );
+    let said = refused(recipe.with_values(&[("grain.seed", n(-0.6))], &presets));
+    assert!(
+        said.contains("'grain.seed'") && said.contains('1'),
+        "-0.6 is seed -1, below 0: {said}"
+    );
+    let fraction =
+        refused(Recipe::new([Step::new("slice_shift")]).with_values(&[("slice_shift.bands", n(3.4))], &presets));
+    assert!(fraction.contains("whole number"), "only a seed rounds: {fraction}");
+    Ok(())
+}
+
+#[test]
+fn an_each_steps_seed_rounds_like_any_seed() -> Outcome {
+    let recipe = Recipe::from_json(
+        &json!({"steps": [{"each": "panes", "looks": [null]}], "regions": {"panes": {"kind": "grid"}}}).to_string(),
+    )?;
+    let set = recipe.with_values(&[("each.seed", n(7.4))], &Presets::new())?;
+    assert_eq!(set.parameter("each.seed")?.value, Some(n(7.0)));
+    Ok(())
+}
+
+fn ramp() -> Result<Recipe, Error> {
+    Recipe::from_json(
+        &json!({"steps": [{"effect": "gradient_map", "params": {"stops": ["#000000", "#808080", "#ffffff"]}}]})
+            .to_string(),
+    )
+}
+
+#[test]
+fn each_entry_of_a_palette_is_a_colour_parameter_listed_in_order() -> Outcome {
+    let recipe = ramp()?;
+    let found = addresses(&recipe)?;
+    let at = |address: &str| found.iter().position(|found| found == address);
+    assert_eq!(
+        at("gradient_map.stops[1]"),
+        at("gradient_map.stops[0]").map(|at| at + 1),
+        "{found:?}"
+    );
+    assert!(
+        at("gradient_map.stops[2]").is_some() && at("gradient_map.stops[3]").is_none(),
+        "{found:?}"
+    );
+    let middle = recipe.parameter("gradient_map.stops[1]")?;
+    assert_eq!(middle.kind, ParameterKind::Color);
+    assert_eq!(
+        middle.value,
+        Some(Setting::Color(Color::parse(&json!("#808080")).ok_or("colour")?))
+    );
+    assert!(
+        !middle.nullable && middle.doc.contains("gradient's colours"),
+        "{middle:?}"
+    );
+    let default = Recipe::new([Step::new("gradient_map")]);
+    assert_eq!(
+        default.parameter("gradient_map.stops[1]")?.value,
+        Some(Setting::Color(Color([1.0, 1.0, 1.0]))),
+        "an unwritten palette lists its default entries"
+    );
+    Ok(())
+}
+
+#[test]
+fn one_palette_entry_set_by_value_changes_only_that_entry() -> Outcome {
+    let recipe = ramp()?;
+    let presets = Presets::new();
+    let red = Setting::read("gradient_map.stops[1]", &json!("#ff0000"))?;
+    let set = recipe.with_value("gradient_map.stops[1]", red, &presets)?;
+    assert_eq!(
+        json(&set)?["steps"][0]["params"]["stops"],
+        json!(["#000000", "#ff0000", "#ffffff"])
+    );
+    assert_eq!(
+        set.parameter("gradient_map.stops[0]")?.value,
+        recipe.parameter("gradient_map.stops[0]")?.value
+    );
+    assert_ne!(bits(&set)?, bits(&recipe)?, "the picture follows the entry");
+    // a palette left at its default is written whole, with the one entry changed
+    let default = Recipe::new([Step::new("gradient_map")]).with_value("gradient_map.stops[1]", red, &presets)?;
+    assert_eq!(
+        json(&default)?["steps"][0]["params"]["stops"],
+        json!(["#000000", "#ff0000"])
+    );
+    Ok(())
+}
+
+#[test]
+fn a_palette_entry_in_an_each_looks_is_addressed_by_its_index_and_a_missing_entry_is_refused() -> Outcome {
+    let recipe = Recipe::from_json(
+        &json!({
+            "steps": [{"each": "panes", "looks": [{"effect": "halftone"}, null]}],
+            "regions": {"panes": {"kind": "grid"}},
+        })
+        .to_string(),
+    )?;
+    let presets = Presets::new();
+    let blue = Setting::read("each.looks[0].inks[0]", &json!("#0000ff"))?;
+    let set = recipe.with_value("each.looks[0].inks[0]", blue, &presets)?;
+    assert_eq!(set.parameter("each.looks[0].inks[0]")?.value, Some(blue));
+    let said = refused(ramp()?.with_value("gradient_map.stops[3]", blue, &presets));
+    assert!(
+        said.contains("'gradient_map.stops[3]'") && said.contains("stops[2]"),
+        "{said}"
+    );
+    let number = refused(ramp()?.with_value("gradient_map.stops[1]", n(0.5), &presets));
+    assert!(number.contains("colour"), "{number}");
+    Ok(())
+}
+
 fn lamp() -> Recipe {
     Recipe::new([Step::new("point_light").param("gain", 1.0), Step::new("bloom")])
 }

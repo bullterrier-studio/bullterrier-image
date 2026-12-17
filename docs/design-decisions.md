@@ -2015,3 +2015,12 @@ considered at 1.4 to 1.6 times the time) for a difference nobody can see, and a 
 same seed gives the same look; goldens against stored files; a step that must not change a pixel changes none; the CPU is the
 reference a GPU path is compared to within its own bound. *Kept:* the API names `exact_margin` and
 `Recipe::band_margin` against `close_band_margin` still carry the old split; collapsing them is a banding change.
+
+## A signal drives a seed and one palette entry (BTIMG-0017, 2026-12-17)
+
+A seed set by value (`with_values`, so a control's number) takes any finite number and holds the nearest whole seed, a half
+away from zero; the range check then applies to the whole seed. *Reason:* a signal gives floats, and a new seed per hit
+needs no second look. Only a parameter named `seed` rounds: any other whole number (`count`, `levels`) still refuses a fraction,
+because rounding it would hide a mistake. A palette's entry is a colour at its index, `gradient_map.stops[1]`, as an each
+step's look is `looks[0]`: no new kind, and the listing and the setter already carry colours. *Not done:* a palette's length by
+address (adding or removing an entry), a drivable seed in a `Drive` (a per-pixel seed has no meaning).
