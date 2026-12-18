@@ -22,7 +22,7 @@ uv run poe setup       # once per clone: the git hooks, the commit-message templ
 
 ```bash
 uv run poe fast        # while working: format, lint, types, Rust tests
-uv run poe check       # every gate, Python and Rust: format, lint, dead code, dependencies, types, tests
+uv run poe check       # every gate, Python and Rust: secrets, format, lint, dead code, dependencies, types, tests
 uv run poe full        # before a release: check, the sdist and wheel build, the gate proofs, the scaffold test, the audit
 uv run poe fix         # repairs what lint and format can repair by themselves
 uv run poe audit       # known vulnerabilities in the locked dependencies (pip-audit, cargo-deny; needs the network)
