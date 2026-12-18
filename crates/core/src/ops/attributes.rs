@@ -33,9 +33,6 @@ impl Blocks {
     /// The pair for each block of `dots` (`rows` x `columns`, in the space of `palette`): the pair of palette colours
     /// minimising the summed distance of the block's dots to the segment between them. Of equal fits the shorter segment wins (a
     /// dither between colours further apart is the coarser), then the lower indices.
-    // shortcut: a palette longer than SEARCHED tries only the colours nearest to most dots as ends (a pair with an unused
-    // colour as an end is missed), and a block whose candidates share no run gets one colour; upgrade if a real palette
-    // shows it
     pub(crate) fn choose(dots: &[Point], (rows, columns): (usize, usize), palette: &[Point], shape: Shape) -> Self {
         let across = columns.div_ceil(shape.width);
         let mut pairs = vec![[0, 0]; rows.div_ceil(shape.height) * across];

@@ -35,8 +35,6 @@ pub(crate) fn draw(layer: &mut [f32], (height, width): (usize, usize), first_row
     } = *segment;
     let feather = feather.max(1.0); // constant: one pixel, the finest edge a pixel grid can draw
     let half = feather / 2.0; // constant: the edge ramp reaches half its width each side of the radius
-    // shortcut: the box around the shape, so a long leaning segment visits its whole slanted box; a row-by-row span would
-    // visit only the line, worth it once segments lean far on a very large picture
     let reach = radius + half + 1.0; // constant: a pixel beyond the ramp is surely uncovered
     // the pixels the shape can touch (`whole` of a negative number is 0)
     let first = |coordinate: f64| length::whole(coordinate.floor());

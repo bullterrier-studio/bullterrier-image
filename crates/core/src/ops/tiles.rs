@@ -98,8 +98,6 @@ pub(crate) fn on_segment(value: &Point, from: &Point, to: &Point) -> (f32, f32) 
 
 /// The pair of `palette` colours (in the space `value` is in) whose segment lies nearest to `value`, among the pairs that
 /// have the colour nearest to `value` as one end.
-// shortcut: one end is the nearest colour, so the search is as long as the palette, not its square; upgrade if a pair
-// that leaves the nearest colour out gives a clearly better bracket in a real palette.
 pub(crate) fn bracket(value: &Point, palette: &[Point]) -> Bracket {
     let first = nearest_one(value, palette);
     let mut best = (f32::INFINITY, first, 0.0);
